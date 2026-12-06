@@ -52,4 +52,4 @@ def test_names_outside_the_console_code_page_do_not_crash(tmp_path, monkeypatch)
     monkeypatch.setattr("sys.stdout", console)
     assert main(["plan", str(tmp_path)]) == 0
     console.flush()
-    assert b"\u043b" in raw.getvalue()
+    assert rb"\u043b" in raw.getvalue()
