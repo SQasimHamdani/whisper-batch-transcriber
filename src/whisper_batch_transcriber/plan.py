@@ -94,3 +94,14 @@ def mark_done(root: Path, out: Path | None, source: Path, outputs: dict[str, Pat
     files[rel] = {**stamp, "formats": sorted(formats)}
     path.parent.mkdir(parents=True, exist_ok=True)
     write_atomic(path, json.dumps({"version": STATE_VERSION, "files": files}, indent=2) + "\n")
+
+
+def mark_started(root: Path, out: Path | None, source: Path, outputs: dict[str, Path]) -> None:
+    """Claim the outputs before writing them, with a stamp that never matches the source."""
+    path = _state_path(root, out)
+    files = _load(path)
+    rel = source.relative_to(root).as_posix()
+    formats = set(outputs) | set(files.get(rel, {}).get("formats", []))
+    files[rel] = {"size": -1, "mtime_ns": -1, "formats": sorted(formats)}
+    path.parent.mkdir(parents=True, exist_ok=True)
+    write_atomic(path, json.dumps({"version": STATE_VERSION, "files": files}, indent=2) + "\n")

@@ -98,3 +98,67 @@ def test_unreadable_folders_are_reported_not_skipped(tmp_path, capsys, monkeypat
     monkeypatch.setattr("os.walk", walk)
     assert main(["plan", str(tmp_path)]) == 0
     assert "could not read" in capsys.readouterr().err
+
+
+class _Fake:
+    def __init__(self, model, language):
+        self.model, self.language = model, language
+
+    def transcribe(self, path):
+        from whisper_batch_transcriber.writers import Segment
+
+        if "bad" in path.name:
+            raise RuntimeError("cannot decode")
+        return [Segment(0, 1, "hello")]
+
+
+def test_run_transcribes_and_reports(tmp_path, capsys):
+    (tmp_path / "a.mp3").write_bytes(b"1")
+    assert main(["run", str(tmp_path), "--model", "tiny", "--language", "en"], engine_factory=_Fake) == 0
+    assert (tmp_path / "a.mp3.txt").read_text(encoding="utf-8") == "hello\n"
+    assert "1 done, 0 skipped, 0 blocked, 0 failed" in capsys.readouterr().out
+
+
+def test_run_exits_1_when_a_file_fails(tmp_path, capsys):
+    (tmp_path / "bad.mp3").write_bytes(b"1")
+    (tmp_path / "ok.mp3").write_bytes(b"2")
+    assert main(["run", str(tmp_path)], engine_factory=_Fake) == 1
+    captured = capsys.readouterr()
+    assert "bad.mp3: cannot decode" in captured.err and "1 done" in captured.out
+
+
+def test_run_passes_the_chosen_model_and_language(tmp_path):
+    seen = []
+
+    def factory(model, language):
+        seen.append((model, language))
+        return _Fake(model, language)
+
+    (tmp_path / "a.mp3").write_bytes(b"1")
+    main(["run", str(tmp_path), "--model", "base", "--language", "de"], engine_factory=factory)
+    assert seen == [("base", "de")]
+
+
+def test_the_model_is_not_loaded_when_there_is_nothing_to_do(tmp_path):
+    def factory(model, language):
+        raise AssertionError("model loaded for nothing")
+
+    assert main(["run", str(tmp_path)], engine_factory=factory) == 0
+
+
+@pytest.mark.parametrize("flag", [["--model", "gigantic"], ["--language", ""], ["--formats", "doc"]])
+def test_run_rejects_bad_options_in_one_line(tmp_path, capsys, flag):
+    assert main(["run", str(tmp_path), *flag], engine_factory=_Fake) == 64
+    lines = capsys.readouterr().err.strip().splitlines()
+    assert len(lines) == 1 and lines[0].startswith("error:")
+
+
+def test_stopping_with_ctrl_c_says_how_to_continue(tmp_path, capsys):
+    (tmp_path / "a.mp3").write_bytes(b"1")
+
+    class Stopper(_Fake):
+        def transcribe(self, path):
+            raise KeyboardInterrupt
+
+    assert main(["run", str(tmp_path)], engine_factory=Stopper) == 130
+    assert "run the same command again" in capsys.readouterr().err

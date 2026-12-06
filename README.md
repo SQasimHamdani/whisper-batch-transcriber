@@ -5,10 +5,10 @@
 ![Python 3.12+](https://img.shields.io/badge/python-3.12%2B-blue)
 
 **Drop a folder in, get transcripts and subtitles out, on your own computer.**
+No upload: after the one-time model download everything runs offline.
 
-> **Status: just started. It does not transcribe yet.** Today `wbt plan` lists the audio and video
-> files in a folder and shows which are done, to do or blocked. The writers and resume state are in
-> place; the transcription step is next.
+> **Status: early, not released yet.** `wbt run` transcribes a folder on the CPU and can be stopped and
+> resumed. VTT and JSON output and a first release are still to come.
 
 ## Vision
 
@@ -27,14 +27,15 @@ aims to stay small.
 git clone https://github.com/SQasimHamdani/whisper-batch-transcriber.git
 cd whisper-batch-transcriber
 pip install -e ".[dev]"
-wbt plan recordings
+wbt plan recordings      # shows what would be done; changes nothing
+wbt run recordings       # transcribes it
 ```
 
 Replace `recordings` with your folder. Requires Python 3.12 or newer. File types looked for:
 `.mp3 .wav .m4a .flac .ogg .opus .mp4 .mkv .webm`. Linked folders are not followed, and folders you
 have no permission to read are reported on standard error.
 
-## How resuming will work
+## How resuming works
 
 Outputs go beside each file (`talk.mp3` gives `talk.mp3.txt` and `talk.mp3.srt`) or, with `--out DIR`,
 into a mirror of the folder tree. A small state file, `.wbt-state.json`, in the output folder records
@@ -45,22 +46,44 @@ unless you pass `--force`. A damaged state file is reported and left alone.
 
 ```bash
 wbt plan recordings --formats txt,srt
-wbt plan recordings --out transcripts
+wbt run recordings --out transcripts
+wbt run recordings --model base --language en
 ```
+
+Press Ctrl+C at any time: finished files are kept, nothing half-written is left, and running the
+same command again does the rest. A file that cannot be decoded is reported and skipped; the exit code
+is 1 if any file failed. A recording with no speech found gets an empty transcript and is listed in the
+summary.
+
+## Models, speed and licences
+
+`wbt run` uses [faster-whisper](https://github.com/SYSTRAN/faster-whisper) (MIT) on the CPU with 8-bit
+weights. Choose a size with `--model`: `tiny`, `base`, `small` (the default), `medium`, `large-v3`, or
+the English-only `.en` versions of the first four. Bigger models are more accurate and slower. The
+model files are not part of this project: they are downloaded once from Hugging Face the first time
+you use a size, and are published under the MIT licence (checked on each model card on 7 Dec 2026;
+the licence of the model you download is the one on its card).
+The `small` download is listed at about 480 MB; `tiny` used about 75 MB on disk.
+
+Other licences: faster-whisper MIT; CTranslate2 MIT; PyAV (audio decoding) BSD-3-Clause, and its
+wheels include FFmpeg libraries that carry their own licences.
+
+Measured, and small: on a Windows laptop CPU with `tiny`, three synthetic clips of 6 to 7 seconds
+each took about 0.8 seconds each once the model was loaded. That says little about long recordings
+or bigger models; real figures will be added when they have been measured.
 
 ## Privacy
 
-`wbt plan` only reads file names and the state file. It makes no network requests and writes nothing.
+`wbt plan` only reads file names and the state file. `wbt run` also reads your recordings and
+writes the transcripts. The only network use is the one-time model download.
 
 ## Roadmap
 
 - [x] Find media files in a folder
 - [x] Text and subtitle writers, and a state file so a run can be resumed
-- [ ] Transcription with [faster-whisper](https://github.com/SYSTRAN/faster-whisper) (MIT) on the CPU
+- [x] Transcription with [faster-whisper](https://github.com/SYSTRAN/faster-whisper) (MIT) on the CPU
 - [ ] VTT and JSON output
 - [ ] First release
-
-Transcription will need a one-time model download. Model licences will be listed here when it arrives.
 
 ## Contributing
 
