@@ -28,3 +28,19 @@ def test_finds_nested_media_sorted_and_ignores_the_rest(tmp_path):
 def test_a_folder_named_like_media_is_not_a_file(tmp_path):
     make(tmp_path, "talks.mp3/one.ogg")
     assert relative(tmp_path, find_media(tmp_path)) == ["talks.mp3/one.ogg"]
+
+
+def test_unreadable_folders_are_passed_to_the_callback(tmp_path, monkeypatch):
+    import os
+
+    real = os.walk
+
+    def walk(top, onerror=None, **kwargs):
+        onerror(PermissionError(13, "Permission denied", str(tmp_path / "private")))
+        return real(top, onerror=onerror, **kwargs)
+
+    monkeypatch.setattr("os.walk", walk)
+    problems = []
+    make(tmp_path, "a.wav")
+    assert relative(tmp_path, find_media(tmp_path, on_error=problems.append)) == ["a.wav"]
+    assert len(problems) == 1

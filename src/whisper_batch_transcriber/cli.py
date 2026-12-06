@@ -4,7 +4,9 @@ import sys
 from pathlib import Path
 
 from . import __version__
-from .discover import find_media
+from .plan import StateError, build_plan
+
+FORMATS = ("txt", "srt")
 
 USAGE_ERROR = 64
 
@@ -27,6 +29,9 @@ def _parser():
     commands = parser.add_subparsers(dest="command")
     plan = commands.add_parser("plan", help="list the media files found; changes nothing")
     plan.add_argument("folder", type=Path)
+    plan.add_argument("--formats", default="txt,srt", help="comma-separated: " + ", ".join(FORMATS))
+    plan.add_argument("--out", type=Path, help="mirror the folder tree here instead of writing beside the files")
+    plan.add_argument("--force", action="store_true", help="overwrite output files wbt did not write")
     return parser
 
 
@@ -54,8 +59,23 @@ def main(argv=None):
         return 0
     if not args.folder.is_dir():
         return _fail(f"not a folder: {args.folder}")
-    files = find_media(args.folder)
-    for path in files:
-        print(path.relative_to(args.folder).as_posix())
-    print(f"{len(files)} media file{'' if len(files) == 1 else 's'} found")
+    formats = list(dict.fromkeys(name.strip() for name in args.formats.split(",") if name.strip()))
+    unknown = [name for name in formats if name not in FORMATS]
+    if unknown or not formats:
+        return _fail(f"unknown format {', '.join(unknown) or repr(args.formats)}; choose from {', '.join(FORMATS)}")
+
+    def unreadable(problem):
+        print(f"warning: could not read {problem.filename}: {problem.strerror}", file=sys.stderr)
+
+    try:
+        items = build_plan(args.folder, args.out, formats, args.force, on_error=unreadable)
+    except StateError as problem:
+        return _fail(problem)
+    for item in items:
+        print(f"{item.rel}  [{item.status}{': ' + item.note if item.note else ''}]")
+    counts = {status: sum(item.status == status for item in items) for status in ("to do", "done", "blocked")}
+    print(
+        f"{len(items)} media file{'' if len(items) == 1 else 's'} found: "
+        f"{counts['to do']} to do, {counts['done']} done, {counts['blocked']} blocked"
+    )
     return 0

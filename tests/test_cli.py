@@ -53,3 +53,48 @@ def test_names_outside_the_console_code_page_do_not_crash(tmp_path, monkeypatch)
     assert main(["plan", str(tmp_path)]) == 0
     console.flush()
     assert rb"\u043b" in raw.getvalue()
+
+
+def test_plan_shows_the_status_of_each_file_and_a_summary(tmp_path, capsys):
+    (tmp_path / "a.mp3").write_bytes(b"1")
+    (tmp_path / "b.mp3").write_bytes(b"2")
+    (tmp_path / "b.mp3.txt").write_text("not ours", encoding="utf-8")
+    assert main(["plan", str(tmp_path)]) == 0
+    out = capsys.readouterr().out
+    assert "a.mp3  [to do]" in out and "b.mp3  [blocked" in out
+    assert "2 media files found: 1 to do, 0 done, 1 blocked" in out
+
+
+def test_plan_accepts_formats_and_out(tmp_path, capsys):
+    (tmp_path / "a.mp3").write_bytes(b"1")
+    assert main(["plan", str(tmp_path), "--formats", "txt", "--out", str(tmp_path / "o")]) == 0
+    assert not (tmp_path / "o").exists()  # planning changes nothing
+
+
+@pytest.mark.parametrize("flag", [["--formats", "doc"], ["--formats", ""]])
+def test_unknown_formats_are_rejected(tmp_path, capsys, flag):
+    assert main(["plan", str(tmp_path), *flag]) == 64
+    assert capsys.readouterr().err.startswith("error:")
+
+
+def test_plan_reports_a_damaged_state_file(tmp_path, capsys):
+    (tmp_path / "a.mp3").write_bytes(b"1")
+    (tmp_path / ".wbt-state.json").write_text("{broken", encoding="utf-8")
+    assert main(["plan", str(tmp_path)]) == 64
+    lines = capsys.readouterr().err.strip().splitlines()
+    assert len(lines) == 1 and "state file" in lines[0]
+
+
+def test_unreadable_folders_are_reported_not_skipped(tmp_path, capsys, monkeypatch):
+    import os
+
+    real = os.walk
+
+    def walk(top, onerror=None, **kwargs):
+        if onerror:
+            onerror(PermissionError(13, "Permission denied", str(tmp_path / "private")))
+        return real(top, onerror=onerror, **kwargs)
+
+    monkeypatch.setattr("os.walk", walk)
+    assert main(["plan", str(tmp_path)]) == 0
+    assert "could not read" in capsys.readouterr().err
