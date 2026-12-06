@@ -6,8 +6,9 @@
 
 **Drop a folder in, get transcripts and subtitles out, on your own computer.**
 
-> **Status: just started. It does not transcribe yet.** Today `wbt plan` only lists the audio and
-> video files it finds in a folder.
+> **Status: just started. It does not transcribe yet.** Today `wbt plan` lists the audio and video
+> files in a folder and shows which are done, to do or blocked. The writers and resume state are in
+> place; the transcription step is next.
 
 ## Vision
 
@@ -31,16 +32,30 @@ wbt plan recordings
 
 Replace `recordings` with your folder. Requires Python 3.12 or newer. File types looked for:
 `.mp3 .wav .m4a .flac .ogg .opus .mp4 .mkv .webm`. Linked folders are not followed, and folders you
-have no permission to read are skipped.
+have no permission to read are reported on standard error.
+
+## How resuming will work
+
+Outputs go beside each file (`talk.mp3` gives `talk.mp3.txt` and `talk.mp3.srt`) or, with `--out DIR`,
+into a mirror of the folder tree. A small state file, `.wbt-state.json`, in the output folder records
+the size and modified time of each finished file, so a rerun skips finished files and redoes any file
+that changed. Files are written to a temporary name and renamed, so a stopped run never leaves a half
+file. An output file that wbt did not write is never overwritten: that source shows as `blocked`
+unless you pass `--force`. A damaged state file is reported and left alone.
+
+```bash
+wbt plan recordings --formats txt,srt
+wbt plan recordings --out transcripts
+```
 
 ## Privacy
 
-`wbt plan` only reads file names. It makes no network requests and writes nothing.
+`wbt plan` only reads file names and the state file. It makes no network requests and writes nothing.
 
 ## Roadmap
 
 - [x] Find media files in a folder
-- [ ] Text and subtitle writers, and a state file so a run can be resumed
+- [x] Text and subtitle writers, and a state file so a run can be resumed
 - [ ] Transcription with [faster-whisper](https://github.com/SYSTRAN/faster-whisper) (MIT) on the CPU
 - [ ] VTT and JSON output
 - [ ] First release
