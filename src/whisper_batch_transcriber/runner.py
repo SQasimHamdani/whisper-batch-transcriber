@@ -5,9 +5,9 @@ from pathlib import Path
 from typing import Callable, Protocol
 
 from .plan import Item, mark_done, mark_started
-from .writers import Segment, to_srt, to_txt, write_atomic
+from .writers import Segment, to_json, to_srt, to_txt, to_vtt, write_atomic
 
-RENDERERS = {"txt": to_txt, "srt": to_srt}
+RENDERERS = {"txt": to_txt, "srt": to_srt, "vtt": to_vtt, "json": to_json}
 
 
 class EngineError(Exception):

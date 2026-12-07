@@ -8,7 +8,7 @@
 No upload: after the one-time model download everything runs offline.
 
 > **Status: early, not released yet.** `wbt run` transcribes a folder on the CPU and can be stopped and
-> resumed. VTT and JSON output and a first release are still to come.
+> resumed. Text, SRT, VTT and JSON output work; a first release is still to come.
 
 ## Vision
 
@@ -47,6 +47,7 @@ unless you pass `--force`. A damaged state file is reported and left alone.
 ```bash
 wbt plan recordings --formats txt,srt
 wbt run recordings --out transcripts
+wbt run recordings --formats txt,srt,vtt,json
 wbt run recordings --model base --language en
 ```
 
@@ -82,7 +83,7 @@ writes the transcripts. The only network use is the one-time model download.
 - [x] Find media files in a folder
 - [x] Text and subtitle writers, and a state file so a run can be resumed
 - [x] Transcription with [faster-whisper](https://github.com/SYSTRAN/faster-whisper) (MIT) on the CPU
-- [ ] VTT and JSON output
+- [x] VTT and JSON output
 - [ ] First release
 
 ## Contributing
