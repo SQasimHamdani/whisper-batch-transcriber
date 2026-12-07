@@ -5,10 +5,10 @@ from pathlib import Path
 
 from . import __version__
 from .plan import StateError, build_plan
-from .runner import EngineError, run
+from .engine import MODELS
+from .runner import RENDERERS, EngineError, run
 
-FORMATS = ("txt", "srt")
-MODELS = ("tiny", "tiny.en", "base", "base.en", "small", "small.en", "medium", "medium.en", "large-v3")
+FORMATS = tuple(RENDERERS)
 
 USAGE_ERROR = 64
 

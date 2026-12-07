@@ -120,3 +120,14 @@ def test_a_model_that_cannot_load_stops_the_run_instead_of_failing_every_file(tm
     with pytest.raises(EngineError):
         go(tmp_path, Broken())
     assert Broken.calls == 1 and not (tmp_path / STATE_NAME).exists()
+
+
+def test_every_format_is_written_and_recorded(tmp_path):
+    folder(tmp_path, "a.mp3")
+    formats = ("txt", "srt", "vtt", "json")
+    items = build_plan(tmp_path, None, formats, False)
+    assert run(items, FakeEngine(), tmp_path, None).done == ["a.mp3"]
+    assert sorted(p.name for p in tmp_path.glob("a.mp3.*")) == [
+        "a.mp3.json", "a.mp3.srt", "a.mp3.txt", "a.mp3.vtt"
+    ]
+    assert [i.status for i in build_plan(tmp_path, None, formats, False)] == ["done"]

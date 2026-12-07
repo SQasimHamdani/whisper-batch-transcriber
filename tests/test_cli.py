@@ -162,3 +162,10 @@ def test_stopping_with_ctrl_c_says_how_to_continue(tmp_path, capsys):
 
     assert main(["run", str(tmp_path)], engine_factory=Stopper) == 130
     assert "run the same command again" in capsys.readouterr().err
+
+
+def test_all_four_formats_are_accepted(tmp_path, capsys):
+    (tmp_path / "a.mp3").write_bytes(b"1")
+    assert main(["run", str(tmp_path), "--formats", "txt,srt,vtt,json"], engine_factory=_Fake) == 0
+    assert (tmp_path / "a.mp3.vtt").read_text(encoding="utf-8").startswith("WEBVTT")
+    assert (tmp_path / "a.mp3.json").is_file()
