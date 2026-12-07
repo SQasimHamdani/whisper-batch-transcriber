@@ -30,8 +30,6 @@ class Summary:
 def run(
     items: list[Item],
     engine: Engine,
-    root: Path,
-    out: Path | None,
     progress: Callable[[str], None] | None = None,
 ) -> Summary:
     """Run every item that is to do. A failing file is recorded and the rest carry on.
@@ -51,15 +49,15 @@ def run(
             segments = engine.transcribe(item.source)
             # Recorded first, so a crash between the outputs and the end never leaves files that
             # look foreign on the next run.
-            mark_started(root, out, item.source, item.outputs)
+            mark_started(item.source, item.outputs)
             for fmt, path in item.outputs.items():
                 path.parent.mkdir(parents=True, exist_ok=True)
                 write_atomic(path, RENDERERS[fmt](segments))
-            mark_done(root, out, item.source, item.outputs)
+            mark_done(item.source, item.outputs)
         except (KeyboardInterrupt, EngineError):
             raise
         except Exception as problem:
-            reason = str(problem) or type(problem).__name__
+            reason = " ".join(str(problem).split())[:300] or type(problem).__name__
             summary.failed.append((item.rel, reason))
             say(f"{label} failed: {reason}")
             continue
