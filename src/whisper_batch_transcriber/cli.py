@@ -95,23 +95,33 @@ def main(argv=None, engine_factory=None):
 
 
 def _run(args, items, engine_factory):
-    if not any(item.status == "to do" for item in items):
-        engine = None  # nothing to transcribe: do not load a model
-    elif engine_factory is not None:
-        engine = engine_factory(args.model, args.language)
-    else:
-        from .engine import FasterWhisperEngine
-
-        engine = FasterWhisperEngine(args.model, args.language)
+    language = args.language.strip().lower() if args.language else None
     try:
-        summary = run(items, engine, args.folder, args.out, lambda message: print(message, file=sys.stderr))
+        if not any(item.status == "to do" for item in items):
+            engine = None  # nothing to transcribe: do not load a model
+        elif engine_factory is not None:
+            engine = engine_factory(args.model, language)
+        else:
+            from .engine import FasterWhisperEngine
+
+            engine = FasterWhisperEngine(args.model, language)
+    except ValueError as problem:
+        return _fail(problem)
+    try:
+        summary = run(items, engine, lambda message: print(message, file=sys.stderr))
     except KeyboardInterrupt:
         print("stopped: run the same command again to continue; finished files are kept", file=sys.stderr)
         return 130
-    except (EngineError, StateError) as problem:
-        return _fail(problem)
+    except EngineError as problem:
+        print(f"error: {problem}", file=sys.stderr)
+        return 1
     for rel, reason in summary.failed:
         print(f"failed: {rel}: {reason}", file=sys.stderr)
+    blocked = [item for item in items if item.status == "blocked"]
+    for item in blocked:
+        print(f"blocked: {item.rel}: {item.note}", file=sys.stderr)
+    if blocked:
+        print("blocked files are left alone; use --force to overwrite them", file=sys.stderr)
     print(
         f"{len(summary.done)} done, {len(summary.skipped)} skipped, "
         f"{len(summary.blocked)} blocked, {len(summary.failed)} failed"

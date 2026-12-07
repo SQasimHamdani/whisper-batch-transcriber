@@ -5,10 +5,10 @@
 ![Python 3.12+](https://img.shields.io/badge/python-3.12%2B-blue)
 
 **Drop a folder in, get transcripts and subtitles out, on your own computer.**
-No upload: after the one-time model download everything runs offline.
+Your recordings are never uploaded: after a model has been downloaded once, runs make no network requests.
 
-> **Status: early, not released yet.** `wbt run` transcribes a folder on the CPU and can be stopped and
-> resumed. Text, SRT, VTT and JSON output work; a first release is still to come.
+> **Status: version 0.1.0, early.** `wbt run` transcribes a folder on the CPU, can be stopped and resumed,
+> and writes text, SRT, VTT and JSON. Install from a clone (see below).
 
 ## Vision
 
@@ -38,11 +38,16 @@ have no permission to read are reported on standard error.
 ## How resuming works
 
 Outputs go beside each file (`talk.mp3` gives `talk.mp3.txt` and `talk.mp3.srt`) or, with `--out DIR`,
-into a mirror of the folder tree. A small state file, `.wbt-state.json`, in the output folder records
-the size and modified time of each finished file, so a rerun skips finished files and redoes any file
-that changed. Files are written to a temporary name and renamed, so a stopped run never leaves a half
-file. An output file that wbt did not write is never overwritten: that source shows as `blocked`
-unless you pass `--force`. A damaged state file is reported and left alone.
+into a mirror of the folder tree. A small state file, `.wbt-state.json`, in each output folder records,
+for every output wbt wrote, which source it came from and what the file looked like when it was
+written. A rerun skips finished files and redoes any file whose source changed. Files are written to
+a temporary name and renamed, so a stopped run never leaves a half file.
+
+An output file is only replaced if the state file says wbt wrote it from that same source and you
+have not changed it since. Your own file with the same name, a transcript you have edited, or one
+made from a different recording shows as `blocked` and is left alone unless you pass `--force`.
+A damaged state file is reported and left alone. Do not delete a state file you want to keep: without
+it, existing outputs count as yours and block their sources.
 
 ```bash
 wbt plan recordings --formats txt,srt
@@ -70,13 +75,15 @@ Other licences: faster-whisper MIT; CTranslate2 MIT; PyAV (audio decoding) BSD-3
 wheels include FFmpeg libraries that carry their own licences.
 
 Measured, and small: on a Windows laptop CPU with `tiny`, three synthetic clips of 6 to 7 seconds
-each took about 0.8 seconds each once the model was loaded. That says little about long recordings
+each took roughly 1 second each (0.8 to 1.6 seconds in different runs) once the model was loaded. That says little about long recordings
 or bigger models; real figures will be added when they have been measured.
 
 ## Privacy
 
 `wbt plan` only reads file names and the state file. `wbt run` also reads your recordings and
-writes the transcripts. The only network use is the one-time model download.
+writes the transcripts. The only network use is downloading a model size the first time you use it;
+once it is on disk, `wbt run` loads it without any request (checked with a local server that logs
+requests). The model files are cached by Hugging Face in your user profile.
 
 ## Roadmap
 
@@ -84,7 +91,7 @@ writes the transcripts. The only network use is the one-time model download.
 - [x] Text and subtitle writers, and a state file so a run can be resumed
 - [x] Transcription with [faster-whisper](https://github.com/SYSTRAN/faster-whisper) (MIT) on the CPU
 - [x] VTT and JSON output
-- [ ] First release
+- [x] First release (0.1.0)
 
 ## Contributing
 

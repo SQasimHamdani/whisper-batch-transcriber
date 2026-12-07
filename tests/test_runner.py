@@ -30,7 +30,7 @@ def folder(tmp_path, *names):
 
 def go(root, engine, out=None, force=False, messages=None):
     items = build_plan(root, out, FORMATS, force)
-    return run(items, engine, root, out, messages.append if messages is not None else None)
+    return run(items, engine, messages.append if messages is not None else None)
 
 
 def test_a_run_writes_every_output_and_a_rerun_does_nothing(tmp_path):
@@ -85,7 +85,7 @@ def test_blocked_files_are_left_alone_and_counted(tmp_path):
 def test_a_crash_after_writing_does_not_turn_our_own_file_into_a_blocked_one(tmp_path):
     source = folder(tmp_path, "a.mp3") / "a.mp3"
     outputs = output_paths(source, tmp_path, None, FORMATS)
-    mark_started(tmp_path, None, source, outputs)  # recorded before any output is written
+    mark_started(source, outputs)  # recorded before any output is written
     outputs["txt"].write_text("half of the job", encoding="utf-8")  # then the program died
     assert [item.status for item in build_plan(tmp_path, None, FORMATS, False)] == ["to do"]
     assert go(tmp_path, FakeEngine()).done == ["a.mp3"]
@@ -126,8 +126,18 @@ def test_every_format_is_written_and_recorded(tmp_path):
     folder(tmp_path, "a.mp3")
     formats = ("txt", "srt", "vtt", "json")
     items = build_plan(tmp_path, None, formats, False)
-    assert run(items, FakeEngine(), tmp_path, None).done == ["a.mp3"]
+    assert run(items, FakeEngine()).done == ["a.mp3"]
     assert sorted(p.name for p in tmp_path.glob("a.mp3.*")) == [
         "a.mp3.json", "a.mp3.srt", "a.mp3.txt", "a.mp3.vtt"
     ]
     assert [i.status for i in build_plan(tmp_path, None, formats, False)] == ["done"]
+
+
+def test_a_very_long_error_is_cut_to_one_short_line(tmp_path):
+    class Wordy:
+        def transcribe(self, path):
+            raise RuntimeError("bad language\n" + "code, " * 200)
+
+    folder(tmp_path, "a.mp3")
+    reason = go(tmp_path, Wordy()).failed[0][1]
+    assert "\n" not in reason and len(reason) <= 300

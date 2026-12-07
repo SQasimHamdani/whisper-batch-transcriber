@@ -169,3 +169,33 @@ def test_all_four_formats_are_accepted(tmp_path, capsys):
     assert main(["run", str(tmp_path), "--formats", "txt,srt,vtt,json"], engine_factory=_Fake) == 0
     assert (tmp_path / "a.mp3.vtt").read_text(encoding="utf-8").startswith("WEBVTT")
     assert (tmp_path / "a.mp3.json").is_file()
+
+
+def test_run_says_which_files_are_blocked_and_why(tmp_path, capsys):
+    (tmp_path / "a.mp3").write_bytes(b"1")
+    (tmp_path / "a.mp3.txt").write_text("mine", encoding="utf-8")
+    assert main(["run", str(tmp_path)], engine_factory=_Fake) == 0
+    err = capsys.readouterr().err
+    assert "blocked: a.mp3: a.mp3.txt exists and was not written by wbt" in err
+    assert "--force" in err
+
+
+def test_a_model_that_cannot_load_exits_1_not_as_a_usage_error(tmp_path, capsys):
+    from whisper_batch_transcriber.runner import EngineError
+
+    class Offline(_Fake):
+        def transcribe(self, path):
+            raise EngineError("could not load the model 'base': no network")
+
+    (tmp_path / "a.mp3").write_bytes(b"1")
+    assert main(["run", str(tmp_path), "--model", "base"], engine_factory=Offline) == 1
+    assert "error: could not load the model" in capsys.readouterr().err
+
+
+def test_an_unknown_language_is_one_usage_error_before_any_work(tmp_path, capsys):
+    def factory(model, language):
+        raise ValueError(f"unknown language {language!r}")
+
+    (tmp_path / "a.mp3").write_bytes(b"1")
+    assert main(["run", str(tmp_path), "--language", "xx"], engine_factory=factory) == 64
+    assert capsys.readouterr().err.strip().splitlines()[0] == "error: unknown language 'xx'"
