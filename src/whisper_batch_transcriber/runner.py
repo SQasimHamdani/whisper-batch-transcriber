@@ -45,7 +45,10 @@ def check_outputs(items: list[Item]) -> str | None:
             except OSError as problem:
                 return f"cannot write {path}: {problem.strerror or problem}"
             finally:
-                temporary.unlink(missing_ok=True)
+                try:
+                    temporary.unlink(missing_ok=True)
+                except OSError:
+                    pass  # the folder itself is the problem, and has been reported
     return None
 
 
