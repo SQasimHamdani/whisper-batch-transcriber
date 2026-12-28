@@ -1,9 +1,11 @@
 """What is done, what is to do, and what must not be touched. Planning never writes anything.
 
 Ownership rule: an existing output file is "ours" only if the state file next to it records that wbt
-wrote it from this very source and the file still has the size and modified time it had then. Anything
-else (your own file, a file you have edited since, one written from a different source) is never
-overwritten unless you pass --force.
+wrote it from this very source and the file still has the size and modified time it had then. "This very
+source" means the same place, or the same recording found somewhere else (same name, size and modified
+time), so renaming or moving the recordings folder does not block finished files. Anything else (your own
+file, a file you have edited since, one written from a different source) is never overwritten unless you
+pass --force.
 """
 import hashlib
 import json
@@ -45,6 +47,13 @@ def _source_id(source: Path) -> str:
 
 def _key(path: Path) -> str:
     return path.name.casefold()
+
+
+def _from_source(record: dict, source_id: str, source_stamp: tuple[int, int]) -> bool:
+    """The record was written from this source: the same place, or the identical file found elsewhere."""
+    if record["source"] == source_id:
+        return True
+    return record.get("pending") is not True and (record["source_size"], record["source_mtime_ns"]) == source_stamp
 
 
 def _valid(record) -> bool:
@@ -110,7 +119,7 @@ def build_plan(
                 done = False
                 continue
             record = records.get(_key(path))
-            ours = bool(record) and record["source"] == source_id and (
+            ours = bool(record) and _from_source(record, source_id, source_stamp) and (
                 record.get("pending") is True or (record["size"], record["mtime_ns"]) == _stamp(path)
             )
             if not ours:
@@ -126,6 +135,21 @@ def build_plan(
         else:
             items.append(Item(source, rel, outputs, "to do"))
     return items
+
+
+def adopt(items: list[Item]) -> None:
+    """Point the records of finished files at where their sources are now (after a folder was moved)."""
+    for item in items:
+        if item.status != "done":
+            continue
+        folder = _folder(item.outputs)
+        records = _load(folder)
+        wanted = _source_id(item.source)
+        stale = [key for key in map(_key, item.outputs.values()) if key in records and records[key]["source"] != wanted]
+        if stale:
+            for key in stale:
+                records[key]["source"] = wanted
+            _save(folder, records)
 
 
 def mark_started(source: Path, outputs: dict[str, Path]) -> None:

@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "whisper-batch-transcriber"
-version = "0.1.0"
+version = "0.1.1"
 description = "Batch transcribe a folder of audio and video files to text and subtitles, locally on your CPU."
 readme = "README.md"
 requires-python = ">=3.12"
