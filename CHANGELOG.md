@@ -6,6 +6,11 @@ All notable changes are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.1.1] - 2026-12-29
+### Fixed
+- Renaming or moving the recordings folder (or the `--out` folder) no longer blocks every finished file. A state record is also accepted when the recorded source name, size and modified time match the file found now, and the next run points it at the new place. A different recording with the same name is still blocked.
+- `wbt run` now checks that every output (and the state file) can be created before the model is loaded. An `--out` that is a file, or an output name that is a folder, stops the run at once instead of failing every file after it was transcribed.
+
 ## [0.1.0] - 2026-12-08
 ### Added
 - Project set-up, continuous integration on Linux and Windows, and `wbt plan` to list media files.

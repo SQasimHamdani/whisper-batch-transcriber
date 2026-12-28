@@ -141,3 +141,23 @@ def test_a_very_long_error_is_cut_to_one_short_line(tmp_path):
     folder(tmp_path, "a.mp3")
     reason = go(tmp_path, Wordy()).failed[0][1]
     assert "\n" not in reason and len(reason) <= 300
+
+
+def test_a_finished_file_in_a_moved_folder_is_adopted_and_follows_later_edits(tmp_path):
+    from whisper_batch_transcriber.plan import mark_done
+
+    root = tmp_path / "recordings"
+    source = root / "talk.mp3"
+    source.parent.mkdir(parents=True)
+    source.write_bytes(b"audio")
+    outputs = output_paths(source, root, None, FORMATS)
+    mark_started(source, outputs)
+    for path in outputs.values():
+        path.write_text("transcript", encoding="utf-8")
+    mark_done(source, outputs)
+    moved = root.rename(tmp_path / "archive")
+    engine = FakeEngine()
+    assert run(build_plan(moved, None, FORMATS, False), engine).skipped == ["talk.mp3"]
+    assert engine.calls == []
+    (moved / "talk.mp3").write_bytes(b"the recording was replaced by a longer one")
+    assert [(i.rel, i.status) for i in build_plan(moved, None, FORMATS, False)] == [("talk.mp3", "to do")]

@@ -6,7 +6,7 @@ from pathlib import Path
 from . import __version__
 from .plan import StateError, build_plan
 from .engine import MODELS
-from .runner import RENDERERS, EngineError, run
+from .runner import RENDERERS, EngineError, check_outputs, run
 
 FORMATS = tuple(RENDERERS)
 
@@ -96,6 +96,9 @@ def main(argv=None, engine_factory=None):
 
 def _run(args, items, engine_factory):
     language = args.language.strip().lower() if args.language else None
+    problem = check_outputs(items)
+    if problem:
+        return _fail(problem)
     try:
         if not any(item.status == "to do" for item in items):
             engine = None  # nothing to transcribe: do not load a model

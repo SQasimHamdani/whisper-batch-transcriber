@@ -4,7 +4,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Callable, Protocol
 
-from .plan import Item, mark_done, mark_started
+from .plan import STATE_NAME, Item, adopt, mark_done, mark_started
 from .writers import Segment, to_json, to_srt, to_txt, to_vtt, write_atomic
 
 RENDERERS = {"txt": to_txt, "srt": to_srt, "vtt": to_vtt, "json": to_json}
@@ -27,6 +27,28 @@ class Summary:
     failed: list[tuple[str, str]] = field(default_factory=list)
 
 
+def check_outputs(items: list[Item]) -> str | None:
+    """Before any time is spent: can every output of the files to do be created? Returns the first problem."""
+    for item in items:
+        if item.status != "to do":
+            continue
+        paths = list(item.outputs.values())
+        paths.append(paths[0].parent / STATE_NAME)
+        for path in paths:
+            temporary = path.with_name("." + path.name + ".tmp")
+            try:
+                if path.is_dir():
+                    return f"cannot write {path}: it is a folder"
+                path.parent.mkdir(parents=True, exist_ok=True)
+                with open(temporary, "w", encoding="utf-8"):
+                    pass
+            except OSError as problem:
+                return f"cannot write {path}: {problem.strerror or problem}"
+            finally:
+                temporary.unlink(missing_ok=True)
+    return None
+
+
 def run(
     items: list[Item],
     engine: Engine,
@@ -38,6 +60,7 @@ def run(
     """
     say = progress or (lambda message: None)
     summary = Summary()
+    adopt(items)
     todo = [item for item in items if item.status == "to do"]
     summary.skipped = [item.rel for item in items if item.status == "done"]
     summary.blocked = [item.rel for item in items if item.status == "blocked"]

@@ -158,3 +158,34 @@ def test_a_damaged_state_file_is_an_error_and_is_left_alone(tmp_path, content):
     with pytest.raises(StateError):
         build_plan(tmp_path, None, FORMATS, False)
     assert (tmp_path / STATE_NAME).read_text(encoding="utf-8") == content
+
+
+def test_a_renamed_folder_keeps_its_finished_files_done(tmp_path):
+    root = tmp_path / "recordings"
+    finish(root, media(root, "week 1/talk.mp3"))
+    finish(root, media(root, "note.wav"))
+    moved = root.rename(tmp_path / "lectures")
+    assert statuses(moved) == {"note.wav": "done", "week 1/talk.mp3": "done"}
+
+
+def test_a_moved_folder_keeps_mirrored_outputs_done(tmp_path):
+    root, out = tmp_path / "recordings", tmp_path / "text"
+    finish(root, media(root, "week 1/talk.mp3"), out=out)
+    moved = root.rename(tmp_path / "archive")
+    assert statuses(moved, out=out) == {"week 1/talk.mp3": "done"}
+
+
+def test_a_moved_folder_with_an_edited_source_is_not_trusted(tmp_path):
+    root = tmp_path / "recordings"
+    finish(root, media(root, "talk.mp3"))
+    moved = root.rename(tmp_path / "archive")
+    (moved / "talk.mp3").write_bytes(b"a different, longer recording")
+    assert statuses(moved) == {"talk.mp3": "blocked"}
+
+
+def test_another_recording_with_the_same_name_is_still_blocked_in_a_shared_out(tmp_path):
+    out = tmp_path / "text"
+    first, second = tmp_path / "first", tmp_path / "second"
+    finish(first, media(first, "talk.mp3", b"one recording"), out=out)
+    media(second, "talk.mp3", b"another recording, longer")
+    assert statuses(second, out=out) == {"talk.mp3": "blocked"}

@@ -199,3 +199,33 @@ def test_an_unknown_language_is_one_usage_error_before_any_work(tmp_path, capsys
     (tmp_path / "a.mp3").write_bytes(b"1")
     assert main(["run", str(tmp_path), "--language", "xx"], engine_factory=factory) == 64
     assert capsys.readouterr().err.strip().splitlines()[0] == "error: unknown language 'xx'"
+
+
+def _never_called(calls):
+    def factory(model, language):
+        calls.append((model, language))
+        raise AssertionError("the model must not be loaded")
+
+    return factory
+
+
+def test_an_out_that_is_a_file_stops_the_run_before_the_model_is_loaded(tmp_path, capsys):
+    folder = tmp_path / "recordings"
+    folder.mkdir()
+    (folder / "talk.mp3").write_bytes(b"audio")
+    blocker = tmp_path / "text"
+    blocker.write_text("I am a file")
+    calls = []
+    assert main(["run", str(folder), "--out", str(blocker)], engine_factory=_never_called(calls)) == 64
+    captured = capsys.readouterr()
+    assert calls == [] and "cannot write" in captured.err and "text" in captured.err
+    assert not (folder / "talk.mp3.txt").exists()
+
+
+def test_an_output_name_that_is_a_folder_stops_the_run_early(tmp_path, capsys):
+    folder = tmp_path / "recordings"
+    (folder / ".wbt-state.json").mkdir(parents=True)
+    (folder / "talk.mp3").write_bytes(b"audio")
+    calls = []
+    assert main(["run", str(folder)], engine_factory=_never_called(calls)) != 0
+    assert calls == []

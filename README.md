@@ -7,7 +7,7 @@
 **Drop a folder in, get transcripts and subtitles out, on your own computer.**
 Your recordings are never uploaded: after a model has been downloaded once, runs make no network requests.
 
-> **Status: version 0.1.0, early.** `wbt run` transcribes a folder on the CPU, can be stopped and resumed,
+> **Status: version 0.1.1, early.** `wbt run` transcribes a folder on the CPU, can be stopped and resumed,
 > and writes text, SRT, VTT and JSON. Install from a clone (see below).
 
 ## Vision
@@ -46,6 +46,9 @@ a temporary name and renamed, so a stopped run never leaves a half file.
 An output file is only replaced if the state file says wbt wrote it from that same source and you
 have not changed it since. Your own file with the same name, a transcript you have edited, or one
 made from a different recording shows as `blocked` and is left alone unless you pass `--force`.
+Renaming or moving the whole recordings folder (or the `--out` folder) does not matter: a finished
+file is recognised by its name, size and modified time, so only a recording that changed is redone.
+Before any model is loaded, `wbt run` checks that every output can be written, and stops at once if not.
 A damaged state file is reported and left alone. Do not delete a state file you want to keep: without
 it, existing outputs count as yours and block their sources.
 
